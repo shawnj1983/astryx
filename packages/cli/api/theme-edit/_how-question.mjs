@@ -26740,16 +26740,20 @@ export function draftAnswer(ctx, env, question) {
           // shaded"): that stripe's fill on the row, in every table, and the
           // other stripe of a striped table cleared, where Core draws its
           // own. A theme with no stripe of its own and no color keeps Core's.
-          if (parityOn && paritySaid.length === 1 && value) {
+          // ("even rows transparent" takes that stripe away, as "no stripes
+          // on even rows" does.)
+          const clears =
+            c.neg || (!value && /\btransparent\b/.test(noMode(c.text)));
+          if (parityOn && paritySaid.length === 1 && (value || clears)) {
             const p = paritySaid[0];
             const other = parities.find(v => v !== p);
             const steps = [
-              set('background-color', value, {
+              set('background-color', value ?? 'transparent', {
                 on: parityOn,
                 when: `parity:${p}`,
                 ...modeOf(c),
               }),
-              ...(!c.neg && coreParity && other === coreParity
+              ...(!clears && coreParity && other === coreParity
                 ? [
                     set('background-color', 'transparent', {
                       on: parityOn,
@@ -26761,7 +26765,7 @@ export function draftAnswer(ctx, env, question) {
                 : []),
             ];
             return {
-              text: c.neg
+              text: clears
                 ? `no stripe on the ${p} rows of ${parityOn}. On a table with hover those rows lose Core's hover color too`
                 : `a stripe on the ${p} rows of ${parityOn} (the first body row is odd), in every data-driven table${steps.length > 1 ? `; the ${other} rows of a striped table, where Core paints its own stripe, are cleared` : ''}. On a table with hover the stripe${steps.length > 1 ? ' and the cleared rows' : ''} cover Core's hover color; add --state striped to stripe only the tables the app marks isStriped`,
               options: [steps],
