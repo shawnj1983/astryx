@@ -7029,24 +7029,26 @@ export function compileTheme(ctx, data, base) {
    * draws as a background image (a layer over the fill): the shorthand
    * resets that image too, so the part would show nothing under the
    * pointer. Each such state gets Core's image back, for each variant that
-   * draws its own, unless the theme sets that state's background itself.
+   * draws its own, unless the theme sets that state's background itself
+   * (for the whole part, or for that variant).
    * @param {Setting} s @param {string} target
    */
   const withOverlayStates = (s, target) => {
     const at = ctx.C.MAP[target]?.at?.['background-image'] ?? {};
     const asked = /^variant:(.+)$/.exec(String(s.when ?? ''))?.[1];
     for (const state of ['hover', 'active']) {
-      if (
-        data.settings.some(
-          y =>
-            y.source === 'property' &&
-            /^background(-image)?$/.test(kebab(y.thing)) &&
-            y.state === state &&
-            (y.when == null || y.when === s.when) &&
-            partsOf(ctx, y).includes(target),
-        )
-      )
-        continue;
+      const own = data.settings.filter(
+        y =>
+          y.source === 'property' &&
+          /^background(-image)?$/.test(kebab(y.thing)) &&
+          y.state === state &&
+          partsOf(ctx, y).includes(target),
+      );
+      if (own.some(y => y.when == null || y.when === s.when)) continue;
+      /** The variants whose state the theme sets itself. */
+      const ownVariants = new Set(
+        own.map(y => /^variant:(.+)$/.exec(String(y.when ?? ''))?.[1]),
+      );
       /** @type {Map<string, string>} */
       const byVariant = new Map();
       for (const [k, val] of Object.entries(at)) {
@@ -7062,6 +7064,7 @@ export function compileTheme(ctx, data, base) {
       }
       for (const [variant, image] of byVariant) {
         if (asked && variant && variant !== asked) continue;
+        if (variant && ownVariants.has(variant)) continue;
         const when = asked
           ? s.when
           : variant
@@ -7075,24 +7078,32 @@ export function compileTheme(ctx, data, base) {
    * A resting outline on a part that draws its keyboard focus as an
    * outline would hide that focus (an outline of none, or one of the
    * theme's that replaces Core's): the part's focus state gets Core's focus
-   * outline back, for each variant that draws its own, unless the theme
-   * sets an outline for that state itself.
+   * outline back, for each variant that draws its own. An outline
+   * property the theme sets for that state itself (for the whole part, or
+   * for that variant) keeps what it set; the others still come back.
    * @param {Setting} s @param {string} target
    */
   const withFocusOutline = (s, target) => {
     const at = ctx.C.MAP[target]?.at ?? {};
     const state = focusStateOf(ctx, target) ?? 'focus-visible';
-    // The theme's own outline for the part's focus keeps it as set.
-    if (
-      data.settings.some(
+    const ownFocus = data.settings.filter(
+      y =>
+        y.source === 'property' &&
+        /^outline/.test(kebab(y.thing)) &&
+        /^focus/.test(String(y.state ?? '')) &&
+        partsOf(ctx, y).includes(target),
+    );
+    /**
+     * Whether the theme sets an outline property for the focus state
+     * itself: for the whole part, or for one variant ('' for the whole).
+     * @param {string} p @param {string} variant
+     */
+    const ownSet = (p, variant) =>
+      ownFocus.some(
         y =>
-          y.source === 'property' &&
-          /^outline/.test(kebab(y.thing)) &&
-          /^focus/.test(String(y.state ?? '')) &&
-          partsOf(ctx, y).includes(target),
-      )
-    )
-      return;
+          (kebab(y.thing) === 'outline' || kebab(y.thing) === p) &&
+          (y.when == null || (variant && y.when === `variant:${variant}`)),
+      );
     /** Core's focus values of a property, by the variant each is for ('' for all). @param {string} p */
     const focusValues = p => {
       /** @type {Map<string, string>} */
@@ -7144,15 +7155,20 @@ export function compileTheme(ctx, data, base) {
       const common = [...counts].sort((a, b) => b[1] - a[1])[0][0];
       if (asked) {
         const x = vals.get(asked) ?? vals.get('');
-        if (x != null) block({...s, state}, target)[camel(p)] = x;
+        if (x != null && !ownSet(p, asked))
+          block({...s, state}, target)[camel(p)] = x;
         continue;
       }
       const everyVariant =
         vals.has('') || [...variants].every(x => !x || vals.has(x));
-      if (everyVariant)
+      if (everyVariant && !ownSet(p, ''))
         block({...s, state, when: undefined}, target)[camel(p)] = common;
       for (const [variant, x] of vals)
-        if (variant && (!everyVariant || x !== common))
+        if (
+          variant &&
+          (!everyVariant || x !== common) &&
+          !ownSet(p, variant)
+        )
           block({...s, state, when: `variant:${variant}`}, target)[camel(p)] =
             x;
     }

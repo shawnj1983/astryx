@@ -92,6 +92,21 @@ describe('a resting outline', () => {
       /outline-style:/,
     );
   }, 240_000);
+
+  it('keeps a focus outline color the theme sets, and still draws the outline', async ctx => {
+    if (needBases(ctx)) return;
+    await themeEditNew('c', {cwd, like: 'neutral'});
+    await themeEditSet('c', 'outline-color', '#ff0000', {
+      cwd,
+      on: 'button',
+      state: 'focus-visible',
+    });
+    await themeEditSet('c', 'outline', 'none', {cwd, on: 'button'});
+    const focus = ruleOf(cssOf('c'), '.astryx-button:focus-visible');
+    expect(focus).toMatch(/outline-color: #ff0000;/);
+    expect(focus).toMatch(/outline-style: var\(--focus-outline-style\);/);
+    expect(focus).toMatch(/outline-width: var\(--focus-outline-width\);/);
+  }, 240_000);
 });
 
 describe('a resting background shorthand', () => {
@@ -131,6 +146,21 @@ describe('a resting background shorthand', () => {
       when: 'variant:ghost',
     });
     expect(cssOf('h')).not.toMatch(
+      /\.astryx-button\[data-variant="ghost"\]:hover[^{]*\{[^}]*overlay-hover/,
+    );
+  }, 240_000);
+
+  it('leaves a variant hover the theme sets itself under a whole-part background', async ctx => {
+    if (needBases(ctx)) return;
+    await themeEditNew('v', {cwd, like: 'neutral'});
+    await themeEditSet(
+      'v',
+      'background',
+      'linear-gradient(#111111, #333333)',
+      {cwd, on: 'button', when: 'variant:ghost', state: 'hover'},
+    );
+    await themeEditSet('v', 'background', '#ffffff', {cwd, on: 'button'});
+    expect(cssOf('v')).not.toMatch(
       /\.astryx-button\[data-variant="ghost"\]:hover[^{]*\{[^}]*overlay-hover/,
     );
   }, 240_000);
