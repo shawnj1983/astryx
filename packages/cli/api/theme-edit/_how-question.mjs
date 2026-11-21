@@ -4773,6 +4773,17 @@ const PROPERTY_WORDS = wordTable(
   }),
 );
 
+/** The start of a CSS picture: a gradient or an image file. */
+const PICTURE_START = /(?:url|(?:repeating-)?(?:linear|radial|conic)-gradient)\(/;
+
+/**
+ * One layer of a background picture as text: the picture with its position,
+ * size and repeat words ("linear-gradient(#0001 1px, transparent 1px) 0 0 /
+ * 24px 24px").
+ */
+const PICTURE_LAYER =
+  /(?:url|(?:repeating-)?(?:linear|radial|conic)-gradient)\((?:[^()]|\([^()]*\))*\)(?:\s+(?:[-+]?\d*\.?\d+(?:px|%|r?em|vh|vw|ch)?|\/|repeat(?:-x|-y)?|no-repeat|space|round|center|top|bottom|left|right|fixed|scroll|local|cover|contain|auto))*/;
+
 /**
  * The words of a value, with each function call kept whole, nested calls
  * included ("linear-gradient(135deg, rgba(0,0,0,.1) 0%, #fff 100%)").
@@ -7637,6 +7648,16 @@ export function draftAnswer(ctx, env, question) {
     // clause break.
     .replace(
       /(\)|#[0-9a-f]{3,8}\b)\s*,\s*(?=(?:inset\s+)?-?\d+(?:px)?\s+-?\d)/g,
+      '$1\u2e34 ',
+    )
+    // A background picture's layers stay one value: a comma after a layer
+    // (a gradient or url() with its position, size and repeat words) that
+    // another layer or the final color follows is not a clause break.
+    .replace(
+      new RegExp(
+        `(${PICTURE_LAYER.source})\\s*,\\s*(?=(?:${PICTURE_START.source})|(?:#[0-9a-f]{3,8}|(?:rgba?|hsla?|oklch)\\([^()]*\\))\\s*(?:$|[;.]))`,
+        'gi',
+      ),
       '$1\u2e34 ',
     )
     // "font-family: Georgia, serif": the font list is one value.

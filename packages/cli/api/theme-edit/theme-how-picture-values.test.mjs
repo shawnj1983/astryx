@@ -82,3 +82,25 @@ it.each([
   },
   240_000,
 );
+
+it('keeps every layer of a background picture in one ask', async () => {
+  expect(
+    await commands(
+      'header background linear-gradient(#0001 1px, transparent 1px), linear-gradient(90deg, #0001 1px, transparent 1px) 0 0 / 24px 24px',
+    ),
+  ).toContain(
+    "set pv background 'linear-gradient(#0001 1px, transparent 1px), linear-gradient(90deg, #0001 1px, transparent 1px) 0 0 / 24px 24px' --on app-shell-header",
+  );
+}, 240_000);
+
+it('a comma after a plain color still starts a new ask', async () => {
+  const lines = await commands(
+    'page #f8fafc, linear-gradient(#ffffff, #eeeeee) on cards',
+  );
+  expect(lines).toContain(
+    "set pv --color-background-body '#f8fafc' --mode light",
+  );
+  expect(lines).toContain(
+    "set pv background 'linear-gradient(#ffffff, #eeeeee)' --on card",
+  );
+}, 240_000);
