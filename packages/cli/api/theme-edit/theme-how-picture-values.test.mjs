@@ -104,3 +104,15 @@ it('a comma after a plain color still starts a new ask', async () => {
     "set pv background 'linear-gradient(#ffffff, #eeeeee)' --on card",
   );
 }, 240_000);
+
+it('a picture said for one mode is never cut at its size', async () => {
+  expect(
+    (
+      await commands(
+        'header background linear-gradient(#0001 1px, transparent 1px) 0 0 / 24px 24px in dark mode',
+      )
+    ).some(line =>
+      /'linear-gradient\(#0001 1px, transparent 1px\) 0 0'/.test(line),
+    ),
+  ).toBe(false);
+}, 240_000);
